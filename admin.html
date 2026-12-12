@@ -17,6 +17,10 @@
       font-family: 'Be Vietnam Pro', sans-serif;
       min-height: 100vh;
       background: linear-gradient(145deg, #fff5f8 0%, #ffeef4 50%, #f5f2ff 100%);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
       color: #5a3a4a;
       padding: 20px 14px 48px;
       display: flex;
@@ -31,6 +35,7 @@
     }
     .header-card {
       background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
       border: 1px solid #ffd6e5;
       border-radius: 22px;
       padding: 18px 20px;
@@ -46,6 +51,12 @@
       font-weight: 700;
       color: #b84a76;
     }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .badge {
       font-size: 11px;
       font-weight: 600;
@@ -55,8 +66,23 @@
       padding: 5px 10px;
       border-radius: 999px;
     }
+    button.bg-btn {
+      font-family: inherit;
+      border: 1px solid #ffc6dc;
+      background: #fff0f6;
+      color: #a83c69;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.bg-btn:hover {
+      background: #ffe1ee;
+    }
     .card {
       background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
       border: 1px solid #ffd6e5;
       border-radius: 20px;
       padding: 16px 18px;
@@ -109,26 +135,74 @@
       gap: 10px;
       font-size: 13px;
     }
+    .row-content {
+      flex: 1;
+      min-width: 0;
+    }
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
     .row-meta {
       font-size: 11px;
       color: #9e6b82;
       margin-top: 3px;
     }
-    .today-pill {
+    .status-pill {
       display: inline-block;
       margin-left: 6px;
       padding: 2px 8px;
       font-size: 10px;
       font-weight: 600;
-      color: #b84a76;
-      background: #ffe6f0;
-      border: 1px solid #ffc6dc;
       border-radius: 999px;
       vertical-align: middle;
     }
+    .today-pill {
+      color: #b84a76;
+      background: #ffe6f0;
+      border: 1px solid #ffc6dc;
+    }
+    .approved-pill {
+      color: #256f49;
+      background: #e6f8ee;
+      border: 1px solid #b6e5cb;
+    }
+    .heart-pill {
+      color: #c92a6d;
+      background: #ffe3ef;
+      border: 1px solid #ffb8d6;
+    }
     .done-text {
       text-decoration: line-through;
-      opacity: 0.6;
+      opacity: 0.65;
+    }
+    button.action-btn {
+      font-family: inherit;
+      border: 1px solid #ffc6dc;
+      background: #fff0f6;
+      color: #a83c69;
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+    button.action-btn:hover {
+      background: #ffe1ee;
+    }
+    button.action-btn.active-heart {
+      background: #ff5e9c;
+      border-color: #ff5e9c;
+      color: #fff;
+    }
+    button.action-btn.active-approve {
+      background: #2e8b57;
+      border-color: #2e8b57;
+      color: #fff;
     }
     button.danger {
       font-family: inherit;
@@ -149,14 +223,24 @@
       .stats-grid {
         grid-template-columns: 1fr;
       }
+      .row-item {
+        flex-direction: column;
+        align-items: flex-start;
+      }
     }
   </style>
 </head>
 <body>
+  <input type="file" id="bgFileInput" accept="image/*" hidden />
+
   <div class="container">
     <div class="header-card">
       <div class="header-title">Admin Dashboard - Daily Wishes ♡</div>
-      <div class="badge" id="syncStatus">Realtime: Đang kết nối...</div>
+      <div class="header-actions">
+        <button class="bg-btn" id="bgPickBtn" type="button">🖼️ Đổi nền</button>
+        <button class="bg-btn" id="bgResetBtn" type="button" style="display: none;">✕ Xóa nền</button>
+        <div class="badge" id="syncStatus">Realtime: Đang kết nối...</div>
+      </div>
     </div>
 
     <div class="card">
@@ -200,8 +284,103 @@
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
     const SUPABASE_URL = 'https://wnnpoinrdawukynhltnu.supabase.co';
-    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndubnBvaW5yZGF3dWt5bmhsdG51Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzNDg0NDQsImV4cCI6MjExMDkyNDQ0NH0.XKql44qzvDCPT-0TuNOeKOvxNaSqSHp9b01KjelKphI';
+    const SUPABASE_KEY = 'sb_publishable_IUqPsueUh8rWjMjdjwC4BQ_cG7LSl6d';
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Đồng bộ ảnh nền tức thì giữa admin.html và index.html (trên cùng trình duyệt/máy)
+    const SHARED_BG_KEY = 'dw_shared_bg_dataurl';
+    const DEFAULT_BG_CSS = 'linear-gradient(145deg, #fff5f8 0%, #ffeef4 50%, #f5f2ff 100%)';
+    const bgChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dw_shared_bg_channel') : null;
+
+    function applySharedBackground(dataUrl) {
+      const resetBtn = document.getElementById('bgResetBtn');
+      if (dataUrl) {
+        document.body.style.backgroundImage = `linear-gradient(145deg, rgba(255, 245, 248, 0.58) 0%, rgba(255, 238, 244, 0.54) 50%, rgba(245, 242, 255, 0.58) 100%), url("${dataUrl}")`;
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundPosition = 'center';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+        if (resetBtn) resetBtn.style.display = 'inline-block';
+      } else {
+        document.body.style.backgroundImage = DEFAULT_BG_CSS;
+        if (resetBtn) resetBtn.style.display = 'none';
+      }
+    }
+
+    function compressImageToDataUrl(file, maxDim = 1440, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function saveSharedBackground(dataUrl) {
+      try {
+        if (dataUrl) localStorage.setItem(SHARED_BG_KEY, dataUrl);
+        else localStorage.removeItem(SHARED_BG_KEY);
+      } catch (_) {}
+      applySharedBackground(dataUrl);
+      if (bgChannel) bgChannel.postMessage({ bg: dataUrl || null });
+    }
+
+    const bgPickBtn = document.getElementById('bgPickBtn');
+    const bgResetBtn = document.getElementById('bgResetBtn');
+    const bgFileInput = document.getElementById('bgFileInput');
+
+    try {
+      applySharedBackground(localStorage.getItem(SHARED_BG_KEY));
+    } catch (_) {}
+
+    if (bgPickBtn && bgFileInput) {
+      bgPickBtn.onclick = () => bgFileInput.click();
+      bgFileInput.onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const compressed = await compressImageToDataUrl(file);
+          saveSharedBackground(compressed);
+        } catch (_) {
+          alert('Không thể đặt ảnh nền này, thử ảnh khác nhẹ hơn nhé!');
+        } finally {
+          bgFileInput.value = '';
+        }
+      };
+    }
+
+    if (bgResetBtn) {
+      bgResetBtn.onclick = () => saveSharedBackground(null);
+    }
+
+    if (bgChannel) {
+      bgChannel.onmessage = (ev) => applySharedBackground(ev.data && ev.data.bg ? ev.data.bg : null);
+    }
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === SHARED_BG_KEY) applySharedBackground(ev.newValue);
+    });
 
     function escapeHtml(str) {
       return String(str)
@@ -209,6 +388,34 @@
         .replace(/</g, '<')
         .replace(/>/g, '>')
         .replace(/"/g, '"');
+    }
+
+    async function toggleNoteField(note, field) {
+      const nextVal = !Boolean(note[field]);
+      const { error } = await supabase
+        .from('notes')
+        .update({ [field]: nextVal })
+        .eq('id', note.id);
+
+      if (error) {
+        alert('Chưa cập nhật được! Hãy kiểm tra đã chạy lệnh SQL thêm cột liked/approved trên Supabase chưa nhé.');
+        return;
+      }
+      await loadNotes();
+    }
+
+    async function togglePlanField(plan, field) {
+      const nextVal = !Boolean(plan[field]);
+      const { error } = await supabase
+        .from('weekly_plans')
+        .update({ [field]: nextVal })
+        .eq('id', plan.id);
+
+      if (error) {
+        alert('Chưa cập nhật được! Hãy kiểm tra đã chạy lệnh SQL thêm cột liked trên bảng weekly_plans chưa nhé.');
+        return;
+      }
+      await loadAdminPlans();
     }
 
     function getTodayIsoDate() {
@@ -267,12 +474,22 @@
       }
 
       data.forEach((note) => {
+        const liked = Boolean(note.liked);
+        const approved = Boolean(note.approved);
+
         const row = document.createElement("div");
         row.className = "row-item";
 
         const contentWrap = document.createElement("div");
+        contentWrap.className = "row-content";
+
         const textDiv = document.createElement("div");
-        textDiv.innerHTML = escapeHtml(note.content || '');
+        textDiv.innerHTML = `
+          <span>${escapeHtml(note.content || '')}</span>
+          ${liked ? `<span class="status-pill heart-pill">♥ Đã thả tym</span>` : ""}
+          ${approved ? `<span class="status-pill approved-pill">✓ Đã duyệt</span>` : ""}
+        `;
+
         const metaDiv = document.createElement("div");
         metaDiv.className = "row-meta";
         metaDiv.textContent = note.created_at
@@ -282,7 +499,23 @@
         contentWrap.appendChild(textDiv);
         contentWrap.appendChild(metaDiv);
 
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "row-actions";
+
+        const heartBtn = document.createElement("button");
+        heartBtn.type = "button";
+        heartBtn.className = `action-btn ${liked ? "active-heart" : ""}`;
+        heartBtn.textContent = liked ? "♥ Đã tym" : "♡ Thả tym";
+        heartBtn.onclick = () => toggleNoteField(note, "liked");
+
+        const approveBtn = document.createElement("button");
+        approveBtn.type = "button";
+        approveBtn.className = `action-btn ${approved ? "active-approve" : ""}`;
+        approveBtn.textContent = approved ? "Đã duyệt ✓" : "Duyệt";
+        approveBtn.onclick = () => toggleNoteField(note, "approved");
+
         const delBtn = document.createElement("button");
+        delBtn.type = "button";
         delBtn.className = "danger";
         delBtn.textContent = "Xóa";
         delBtn.onclick = async () => {
@@ -290,8 +523,12 @@
           await loadNotes();
         };
 
+        actionsWrap.appendChild(heartBtn);
+        actionsWrap.appendChild(approveBtn);
+        actionsWrap.appendChild(delBtn);
+
         row.appendChild(contentWrap);
-        row.appendChild(delBtn);
+        row.appendChild(actionsWrap);
         listEl.appendChild(row);
       });
     }
@@ -316,14 +553,50 @@
       }
 
       data.forEach((plan) => {
+        const hearted = Boolean(plan.liked);
+        const approved = Boolean(plan.done);
+
         const row = document.createElement("div");
         row.className = "row-item";
 
+        const contentWrap = document.createElement("div");
+        contentWrap.className = "row-content";
+
         const titleSpan = document.createElement("span");
-        titleSpan.className = plan.done ? "done-text" : "";
-        titleSpan.innerHTML = escapeHtml(plan.title || '');
+        titleSpan.className = approved ? "done-text" : "";
+        titleSpan.textContent = plan.title || '';
+
+        contentWrap.appendChild(titleSpan);
+        if (hearted) {
+          const heartTag = document.createElement("span");
+          heartTag.className = "status-pill heart-pill";
+          heartTag.textContent = "♥ Đã tym";
+          contentWrap.appendChild(heartTag);
+        }
+        if (approved) {
+          const approveTag = document.createElement("span");
+          approveTag.className = "status-pill approved-pill";
+          approveTag.textContent = "✓ Đã duyệt";
+          contentWrap.appendChild(approveTag);
+        }
+
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "row-actions";
+
+        const heartBtn = document.createElement("button");
+        heartBtn.type = "button";
+        heartBtn.className = `action-btn ${hearted ? "active-heart" : ""}`;
+        heartBtn.textContent = hearted ? "♥ Đã tym" : "♡ Thả tym";
+        heartBtn.onclick = () => togglePlanField(plan, "liked");
+
+        const approveBtn = document.createElement("button");
+        approveBtn.type = "button";
+        approveBtn.className = `action-btn ${approved ? "active-approve" : ""}`;
+        approveBtn.textContent = approved ? "Đã duyệt ✓" : "Duyệt";
+        approveBtn.onclick = () => togglePlanField(plan, "done");
 
         const delBtn = document.createElement("button");
+        delBtn.type = "button";
         delBtn.className = "danger";
         delBtn.textContent = "Xóa";
         delBtn.onclick = async () => {
@@ -331,8 +604,12 @@
           await loadAdminPlans();
         };
 
-        row.appendChild(titleSpan);
-        row.appendChild(delBtn);
+        actionsWrap.appendChild(heartBtn);
+        actionsWrap.appendChild(approveBtn);
+        actionsWrap.appendChild(delBtn);
+
+        row.appendChild(contentWrap);
+        row.appendChild(actionsWrap);
         listEl.appendChild(row);
       });
     }
@@ -387,7 +664,7 @@
         left.innerHTML = `
           <div>
             <strong>${escapeHtml(formattedDate)}</strong>
-            ${isToday ? `<span class="today-pill">Hôm nay</span>` : ""}
+            ${isToday ? `<span class="status-pill today-pill">Hôm nay</span>` : ""}
           </div>
           <div class="row-meta">
             Mã ngày: ${escapeHtml(rawDate)}${timeStr ? ` · Điểm danh lúc ${escapeHtml(timeStr)}` : ""}
@@ -395,6 +672,7 @@
         `;
 
         const delBtn = document.createElement("button");
+        delBtn.type = "button";
         delBtn.className = "danger";
         delBtn.textContent = "Xóa";
         delBtn.onclick = async () => {
